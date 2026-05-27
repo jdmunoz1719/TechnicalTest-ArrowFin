@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Broker represents the commercial entity that provides accounts and traders.
+/// It is used to group traders under a broker and to store credentials/access details.
+model Broker {
+  /// Unique broker identifier.
+  id             String   @id
+
+  /// Public name of the broker.
+  name           String
+
+  /// Broker type, for example "retail" or "institutional".
+  type           String
+
+  /// Optional white-label name that may differ from the main name.
+  whiteLabelName String?  @map("white_label_name")
+
+  /// Hashed API key used to authenticate integrations with the broker.
+  apiKeyHash     String   @map("api_key_hash")
+
+  /// Record creation timestamp.
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  /// One-to-many relation with traders.
+  traders        Trader[]
+
+  @@map("brokers")
+}
+
+/// Trader represents an end user or client registered with a broker.
+/// It stores personal information and KYC compliance data required for trading.
+model Trader {
+  /// Unique trader identifier.
+  id           String    @id
+
+  /// Reference to the broker this trader belongs to.
+  brokerId     String    @map("broker_id")
+
+  /// First name.
+  firstName    String    @map("first_name")
+
+  /// Last name.
+  lastName     String    @map("last_name")
+
+  /// Primary contact email.
+  email        String
+
+  /// Optional contact phone.
+  phone        String?
+
+  /// Optional date of birth.
+  dob          DateTime?
+
+  /// Last 4 digits of SSN or another partial tax identifier.
+  ssnLast4     String?   @map("ssn_last4")
+
+  /// Primary address line.
+  addressLine1 String?   @map("address_line1")
+
+  /// City for the trader's address.
+  city         String?
+
+  /// State or province for the trader's address.
+  state        String?
+
+  /// Postal code for the trader's address.
+  postalCode   String?   @map("postal_code")
+
+  /// Hashed tax identifier for data protection.
+  taxIdHash    String?   @map("tax_id_hash")
+
+  /// Current KYC status: for example "pending", "verified", "rejected".
+  kycStatus    String    @map("kyc_status")
+
+  /// General notes associated with the trader.
+  notes        String?
+
+  /// Internal audit and compliance notes.
+  auditNotes   String?   @map("audit_notes")
+
+  /// Record creation timestamp.
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  /// Relation to the owning broker.
+  broker       Broker    @relation(fields: [brokerId], references: [id])
+
+  /// Accounts associated with the trader.
+  accounts     Account[]
+
+  @@index([brokerId, id])
+  @@map("traders")
+}
+
+/// Account represents the trading account linked to a trader.
+/// It stores financial data and risk control settings.
+model Account {
+  /// Unique account identifier.
+  id              String   @id
+
+  /// Reference to the trader who owns the account.
+  traderId        String   @map("trader_id")
+
+  /// External or internal account number.
+  accountNumber   String   @map("account_number")
+
+  /// Account type, for example "cash", "margin", or "futures".
+  accountType     String   @map("account_type")
+
+  /// Current account balance.
+  balance         Decimal  @db.Decimal(18, 2)
+
+  /// Buying power available in the account.
+  buyingPower     Decimal  @map("buying_power") @db.Decimal(18, 2)
+
+  /// Maximum allowed position size.
+  maxPositionSize Int      @map("max_position_size")
+
+  /// Account status: for example "active", "suspended", or "closed".
+  status          String
+
+  /// Record creation timestamp.
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  /// Relation to the owning trader.
+  trader          Trader   @relation(fields: [traderId], references: [id])
+
+  /// Executed fills for this account.
+  fills           Fill[]
+
+  @@index([traderId])
+  @@map("accounts")
+}
+
+/// Instrument contains the financial assets that can be traded.
+/// It includes margin data, tick sizing, and USD values needed for risk calculations.
+model Instrument {
+  /// Unique instrument symbol, like "AAPL" or "ES".
+  symbol               String  @id
+
+  /// Human-readable asset description.
+  description          String
+
+  /// Exchange or market where the instrument is listed.
+  exchange             String
+
+  /// USD point value for the instrument.
+  pointValueUsd        Decimal @map("point_value_usd") @db.Decimal(10, 2)
+
+  /// Minimum price movement increment.
+  tickSize             Decimal @map("tick_size") @db.Decimal(10, 4)
+
+  /// USD value of one tick.
+  tickValueUsd         Decimal @map("tick_value_usd") @db.Decimal(10, 2)
+
+  /// Initial margin required in USD.
+  initialMarginUsd     Decimal @map("initial_margin_usd") @db.Decimal(10, 2)
+
+  /// Maintenance margin required in USD.
+  maintenanceMarginUsd Decimal @map("maintenance_margin_usd") @db.Decimal(10, 2)
+
+  /// Relation with fills that use this instrument.
+  fills                Fill[]
+
+  @@map("instruments")
+}
+
+/// Fill represents a completed order execution.
+/// It is used to calculate positions, commissions, and trade history.
+model Fill {
+  /// Unique execution identifier.
+  id               String     @id
+
+  /// Reference to the account that executed this order.
+  accountId        String     @map("account_id")
+
+  /// Symbol of the instrument traded.
+  instrumentSymbol String     @map("instrument_symbol")
+
+  /// Side of the trade: "buy" or "sell".
+  side             String
+
+  /// Executed quantity.
+  quantity         Int
+
+  /// Execution price per unit.
+  price            Decimal    @db.Decimal(12, 4)
+
+  /// Date and time when the fill completed.
+  filledAt         DateTime   @map("filled_at")
+
+  /// Original order identifier.
+  orderId          String     @map("order_id")
+
+  /// Liquidity type: for example "maker" or "taker".
+  liquidity        String
+
+  /// Commission paid in USD.
+  commissionUsd    Decimal    @map("commission_usd") @db.Decimal(10, 2)
+
+  /// Relation to the executing account.
+  account          Account    @relation(fields: [accountId], references: [id])
+
+  /// Relation to the instrument traded.
+  instrument       Instrument @relation(fields: [instrumentSymbol], references: [symbol])
+
+  @@index([accountId, filledAt])
+  @@index([instrumentSymbol, filledAt])
+  @@map("fills")
+}

@@ -1,0 +1,35 @@
+# ──────────────────────────────────────────────
+# Root-level files — internal only, never commit
+# ──────────────────────────────────────────────
+README.es.md
+backend.zip
+
+# Local docs (HTML presentations) — internal only
+docs/
+
+# ──────────────────────────────────────────────
+# OS artifacts
+# ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ──────────────────────────────────────────────
+# IDE / editor folders at repo root
+# (subdirectory-level IDE files are handled by
+#  backend/.gitignore and frontend/.gitignore)
+# ──────────────────────────────────────────────
+.vscode/
+.idea/
+
+# ──────────────────────────────────────────────
+# Env files at repo root (just in case)
+# ──────────────────────────────────────────────
+.env
+.env.local
+.env*.local
+
+# ──────────────────────────────────────────────
+# Claude Code session data at repo root
+# ──────────────────────────────────────────────
+.claude/
